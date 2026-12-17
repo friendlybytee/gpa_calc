@@ -220,18 +220,24 @@ button:disabled {
 /* Main Scrollable Content */
 .main-scroll {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  padding: 12px 16px 20px;
+  padding: 12px 16px 24px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
+.main-scroll > * {
+  flex-shrink: 0;
+}
+
 /* Cards */
 .card {
+  flex-shrink: 0;
   background: var(--bg-card);
   border-radius: 20px;
   padding: 16px;
@@ -932,7 +938,7 @@ button:disabled {
 
 /* Subjects Tab */
 .empty-state-screen {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1271,6 +1277,7 @@ button:disabled {
 }
 
 .subjects-group {
+  flex-shrink: 0;
   background: var(--bg-card);
   border-radius: 18px;
   overflow: hidden;
@@ -1543,16 +1550,24 @@ button:disabled {
 
 .sheet-body {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
   padding: 14px 16px calc(24px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
+.sheet-body > * {
+  flex-shrink: 0;
+}
+
 /* iOS Form Sections inside Sheets */
 .form-section {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1575,6 +1590,7 @@ button:disabled {
 }
 
 .form-group {
+  flex-shrink: 0;
   background: var(--bg-card);
   border-radius: 14px;
   overflow: hidden;
