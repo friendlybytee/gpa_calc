@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2979FF" />
+      <stop offset="55%" stop-color="#1D5CE0" />
+      <stop offset="100%" stop-color="#3B39B8" />
+    </linearGradient>
+    <linearGradient id="badge" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2ECC71" />
+      <stop offset="100%" stop-color="#1E9E54" />
+    </linearGradient>
+    <linearGradient id="card" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08" />
+    </linearGradient>
+  </defs>
+
+  <!-- Opaque iOS-friendly background -->
+  <rect width="512" height="512" fill="url(#bg)" />
+
+  <!-- Subtle radial glow -->
+  <circle cx="130" cy="110" r="220" fill="#70B5FF" fill-opacity="0.22" />
+  <circle cx="410" cy="420" r="190" fill="#101850" fill-opacity="0.25" />
+
+  <!-- Frosted glass card -->
+  <rect x="64" y="76" width="384" height="360" rx="68" fill="url(#card)" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="3" />
+
+  <!-- Top-right "5" grade badge -->
+  <rect x="292" y="114" width="118" height="118" rx="34" fill="url(#badge)" />
+  <text x="351" y="196" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', Arial, sans-serif" font-size="78" font-weight="800" fill="#FFFFFF">5</text>
+
+  <!-- Left score display -->
+  <text x="104" y="176" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', Arial, sans-serif" font-size="76" font-weight="800" fill="#FFFFFF" letter-spacing="-2">4.75</text>
+  <rect x="104" y="200" width="154" height="14" rx="7" fill="#FFFFFF" fill-opacity="0.35" />
+
+  <!-- Progress bar with threshold marker -->
+  <rect x="104" y="274" width="304" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.24" />
+  <rect x="104" y="274" width="230" height="22" rx="11" fill="#34D374" />
+  <rect x="284" y="264" width="8" height="42" rx="4" fill="#FFFFFF" />
+
+  <!-- Bottom mini grade pills -->
+  <rect x="104" y="336" width="66" height="58" rx="18" fill="#DE383D" />
+  <text x="137" y="377" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">2</text>
+
+  <rect x="183" y="336" width="66" height="58" rx="18" fill="#EB851A" />
+  <text x="216" y="377" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">3</text>
+
+  <rect x="262" y="336" width="66" height="58" rx="18" fill="#267AEB" />
+  <text x="295" y="377" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">4</text>
+
+  <rect x="341" y="336" width="67" height="58" rx="18" fill="#24AB5C" />
+  <text x="374.5" y="377" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">5</text>
+</svg>
