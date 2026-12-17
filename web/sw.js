@@ -1,4 +1,4 @@
-const CACHE_NAME = 'avg-calc-pwa-v2';
+const CACHE_NAME = 'avg-calc-pwa-v3';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -11,6 +11,7 @@ const APP_SHELL_ASSETS = [
   './js/icons.js',
   './js/ui.js',
   './js/sheets.js',
+  './js/xlsx.js',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

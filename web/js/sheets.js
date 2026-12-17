@@ -9,6 +9,7 @@ import {
   PRESET_SYMBOLS,
   gradeColor,
   subjectColor,
+  summarize,
   requiredAverage,
   formatAverage,
   formatThreshold,
@@ -750,6 +751,24 @@ export function renderSettingsSheet({ threshold, customWeights, isStandalone }) 
       </div>
 
       <div class="form-section">
+        <div class="form-section-title">Импорт из журнала</div>
+        <div class="form-group">
+          <button class="form-row form-row-btn" data-sheet-action="settings-open-xlsx-import">
+            <div class="form-row-left">
+              ${iconSvg('tablecells')}
+              <span>Импорт из файла .xlsx</span>
+            </div>
+            <div class="form-row-right">
+              ${iconSvg('chevron.right', 'icon row-chevron')}
+            </div>
+          </button>
+        </div>
+        <div class="form-section-footer">
+          Загружает предметы, оценки с коэффициентами и пропуски (Н) из выгрузки электронного журнала.
+        </div>
+      </div>
+
+      <div class="form-section">
         <div class="form-section-title">Резервная копия</div>
         <div class="form-group">
           <button class="form-row form-row-btn" data-sheet-action="export-backup">
@@ -790,6 +809,112 @@ export function renderSettingsSheet({ threshold, customWeights, isStandalone }) 
             )}), итоговая оценка округляется вверх.
           </div>
         </div>
+      </div>
+    `,
+  });
+}
+
+// 9. XLSX Import Preview Sheet
+export function renderXlsxImportSheet(draft, existingSubjects, threshold) {
+  const existingNames = new Set(existingSubjects.map((s) => s.name.trim().toLowerCase()));
+  const selectedItems = draft.items.filter((item) => item.selected);
+  const selectedGrades = selectedItems.reduce((acc, s) => acc + s.grades.length, 0);
+  const selectedAbsences = selectedItems.reduce((acc, s) => acc + s.absences, 0);
+  const allSelected = draft.items.length > 0 && selectedItems.length === draft.items.length;
+
+  const rowsHtml = draft.items
+    .map((item, idx) => {
+      const sSummary = summarize(item.grades, threshold);
+      const hex = subjectColor(item.colorName);
+      const willUpdate = existingNames.has(item.name.trim().toLowerCase());
+      const subParts = [];
+      if (sSummary) {
+        subParts.push(
+          `<span class="mono" style="color: ${gradeColor(sSummary.roundedGrade)}; font-weight: 650;">${formatAverage(
+            sSummary.weightedAverage,
+          )}</span>`,
+        );
+        subParts.push(`<span>${pluralizedCountLabel(sSummary.totalCount, 'оценка', 'оценки', 'оценок')}</span>`);
+      } else {
+        subParts.push('<span>Нет оценок</span>');
+      }
+      if (item.absences > 0) {
+        subParts.push(`<span class="absence-pill mono">Н: ${item.absences}</span>`);
+      }
+
+      return `
+        <button class="xlsx-subject-row" data-sheet-action="xlsx-toggle-item" data-index="${idx}">
+          <span class="xlsx-check ${item.selected ? 'checked' : ''}">
+            ${item.selected ? iconSvg('checkmark') : ''}
+          </span>
+          <span class="subject-icon-box" style="width: 34px; height: 34px; border-radius: 10px; background-color: ${hexToRgba(
+            hex,
+            0.16,
+          )}; color: ${hex};">${iconSvg(item.symbolName)}</span>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              ${escapeHtml(item.name)}
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap;">
+              ${subParts.join('<span class="dot-sep">•</span>')}
+            </div>
+          </div>
+          <span class="xlsx-status-tag ${willUpdate ? 'update' : ''}">
+            ${willUpdate ? 'Обновит' : 'Новый'}
+          </span>
+        </button>
+      `;
+    })
+    .join('');
+
+  return sheetShell({
+    sheetId: 'xlsxImport',
+    title: 'Импорт из .xlsx',
+    leftBtn: `<button class="sheet-action-btn" data-sheet-action="close">Отмена</button>`,
+    rightBtn: `<button class="sheet-action-btn bold" data-sheet-action="xlsx-confirm-import" ${
+      selectedItems.length === 0 ? 'disabled' : ''
+    }>Импорт (${selectedItems.length})</button>`,
+    body: `
+      <div class="form-section">
+        <div class="form-group form-block">
+          <div class="xlsx-banner-title">${escapeHtml(draft.title || draft.fileName || 'Выгрузка из журнала')}</div>
+          <div class="xlsx-banner-stats mono">
+            Выбрано: ${pluralizedCountLabel(selectedItems.length, 'предмет', 'предмета', 'предметов')} •
+            ${pluralizedCountLabel(selectedGrades, 'оценка', 'оценки', 'оценок')} •
+            Н: ${selectedAbsences}
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Для существующих предметов</div>
+        <div class="form-group form-block">
+          <div class="segmented">
+            <button class="segmented-btn ${
+              draft.mode === 'replace' ? 'active' : ''
+            }" data-sheet-action="xlsx-set-mode" data-mode="replace">Заменить оценки</button>
+            <button class="segmented-btn ${
+              draft.mode === 'append' ? 'active' : ''
+            }" data-sheet-action="xlsx-set-mode" data-mode="append">Добавить к текущим</button>
+          </div>
+        </div>
+        <div class="form-section-footer">
+          ${
+            draft.mode === 'replace'
+              ? 'Оценки и пропуски (Н) в совпадающих предметах обновятся данными из файла.'
+              : 'Оценки и пропуски (Н) из файла добавятся к уже сохранённым.'
+          }
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 12px;">
+          <span class="form-section-title" style="padding: 0;">Предметы в файле</span>
+          <button class="sheet-action-btn" style="font-size: 13px; padding: 0;" data-sheet-action="xlsx-toggle-all">
+            ${allSelected ? 'Снять все' : 'Выбрать все'}
+          </button>
+        </div>
+        <div class="form-group">${rowsHtml}</div>
       </div>
     `,
   });

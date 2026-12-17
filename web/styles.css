@@ -990,6 +990,202 @@ button:disabled {
   transform: scale(0.98);
 }
 
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  transition: opacity 0.12s ease, transform 0.1s ease;
+}
+
+.secondary-btn:active {
+  opacity: 0.75;
+  transform: scale(0.98);
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 260px;
+  margin-top: 4px;
+}
+
+/* Absences (Н) Counter & Badges */
+.absences-bar {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--separator);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.absences-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.absence-letter-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: var(--bg-fill-secondary);
+  color: var(--text-secondary);
+}
+
+.absence-letter-badge.has-absences {
+  background: rgba(235, 133, 26, 0.16);
+  color: var(--grade-3);
+}
+
+.absence-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg-fill-tertiary);
+  border-radius: 10px;
+  padding: 2px;
+}
+
+.absence-step-btn {
+  width: 30px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  transition: background 0.12s ease;
+}
+
+.absence-step-btn:active:not(:disabled) {
+  background: var(--bg-fill-secondary);
+}
+
+.absence-step-btn:disabled {
+  opacity: 0.3;
+}
+
+.absence-step-btn .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.absence-count-val {
+  min-width: 28px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.absence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(235, 133, 26, 0.15);
+  color: var(--grade-3);
+}
+
+.overall-footer-row {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* XLSX Import Preview Sheet */
+.xlsx-banner-title {
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+
+.xlsx-banner-stats {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.xlsx-subject-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  width: 100%;
+  text-align: left;
+  position: relative;
+}
+
+.xlsx-subject-row + .xlsx-subject-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50px;
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.xlsx-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.8px solid var(--text-quaternary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #FFFFFF;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.xlsx-check.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.xlsx-check .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.xlsx-status-tag {
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.xlsx-status-tag.update {
+  background: rgba(36, 171, 92, 0.14);
+  color: var(--grade-5);
+}
+
 .overall-top {
   display: flex;
   align-items: flex-start;

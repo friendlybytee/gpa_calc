@@ -7,8 +7,10 @@ import {
   normalizedWeight,
   clampedThreshold,
   requiredAverage,
+  pluralizedCountLabel,
 } from './engine.js';
 import { AppStore } from './store.js';
+import { parseJournalXlsx } from './xlsx.js';
 import {
   renderNavBar,
   renderTabBar,
@@ -26,6 +28,7 @@ import {
   renderSubjectEditorSheet,
   renderSaveToSubjectSheet,
   renderSettingsSheet,
+  renderXlsxImportSheet,
 } from './sheets.js';
 
 const store = new AppStore();
@@ -38,6 +41,7 @@ const toastContainerEl = document.getElementById('toast-container');
 const sheetRootEl = document.getElementById('sheet-root');
 const confirmRootEl = document.getElementById('confirm-root');
 const backupFileInput = document.getElementById('backup-file-input');
+const xlsxFileInput = document.getElementById('xlsx-file-input');
 
 const uiState = {
   tab: 'calculator', // 'calculator' | 'subjects'
@@ -201,6 +205,7 @@ function renderApp() {
       threshold: state.roundingThreshold,
       activeWeight: uiState.activeWeight,
       selectedTargetGrade: uiState.selectedTargetGrade,
+      absences: activeSubject ? activeSubject.absences || 0 : null,
     });
 
     keyboardDockEl.classList.remove('hidden');
@@ -288,6 +293,9 @@ function renderSheets(autoFocus = false) {
         customWeights: state.customWeights,
         isStandalone: isStandaloneMode(),
       });
+      break;
+    case 'xlsxImport':
+      html = renderXlsxImportSheet(top.draft, state.subjects, state.roundingThreshold);
       break;
   }
 
@@ -464,6 +472,19 @@ document.getElementById('app').addEventListener('click', (e) => {
     }
 
     // Subjects actions
+    case 'open-xlsx-import':
+      xlsxFileInput.value = '';
+      xlsxFileInput.click();
+      break;
+
+    case 'adjust-absences': {
+      const delta = Number(btn.dataset.delta);
+      if (uiState.activeSubjectId && Number.isFinite(delta)) {
+        store.adjustSubjectAbsences(uiState.activeSubjectId, delta);
+      }
+      break;
+    }
+
     case 'add-subject':
       pushSheet('subjectEditor', {
         subjectId: null,
@@ -823,6 +844,11 @@ sheetRootEl.addEventListener('click', (e) => {
       pushSheet('presetManager');
       break;
 
+    case 'settings-open-xlsx-import':
+      xlsxFileInput.value = '';
+      xlsxFileInput.click();
+      break;
+
     case 'export-backup':
       exportBackupFile();
       break;
@@ -831,6 +857,47 @@ sheetRootEl.addEventListener('click', (e) => {
       backupFileInput.value = '';
       backupFileInput.click();
       break;
+
+    // XLSX Import Preview Sheet
+    case 'xlsx-set-mode':
+      top.draft.mode = btn.dataset.mode === 'append' ? 'append' : 'replace';
+      renderSheets(false);
+      break;
+
+    case 'xlsx-toggle-item': {
+      const idx = Number(btn.dataset.index);
+      if (top.draft.items[idx]) {
+        top.draft.items[idx].selected = !top.draft.items[idx].selected;
+        renderSheets(false);
+      }
+      break;
+    }
+
+    case 'xlsx-toggle-all': {
+      const allSelected = top.draft.items.every((item) => item.selected);
+      for (const item of top.draft.items) {
+        item.selected = !allSelected;
+      }
+      renderSheets(false);
+      break;
+    }
+
+    case 'xlsx-confirm-import': {
+      const chosen = top.draft.items.filter((item) => item.selected);
+      if (chosen.length === 0) return;
+      const result = store.importJournalSubjects(chosen, top.draft.mode);
+      // Close import sheet (and settings if opened from settings)
+      uiState.sheetStack = [];
+      uiState.tab = 'subjects';
+      uiState.activeSubjectId = null;
+      renderSheets(false);
+      renderApp();
+      const subjLabel = pluralizedCountLabel(result.totalTouchedSubjects, 'предмет', 'предмета', 'предметов');
+      const gradesLabel = pluralizedCountLabel(result.totalGrades, 'оценка', 'оценки', 'оценок');
+      const absPart = result.totalAbsences > 0 ? `, Н: ${result.totalAbsences}` : '';
+      showToast(`Импортировано: ${subjLabel} (${gradesLabel}${absPart})`);
+      break;
+    }
   }
 });
 
@@ -967,6 +1034,27 @@ backupFileInput.addEventListener('change', () => {
     showToast('Ошибка чтения файла');
   };
   reader.readAsText(file);
+});
+
+// --- XLSX File Import ---
+xlsxFileInput.addEventListener('change', async () => {
+  const file = xlsxFileInput.files?.[0];
+  if (!file) return;
+  try {
+    const buffer = await file.arrayBuffer();
+    const parsed = await parseJournalXlsx(buffer);
+    pushSheet('xlsxImport', {
+      fileName: file.name,
+      title: parsed.title,
+      mode: 'replace',
+      items: parsed.subjects.map((subj) => ({
+        ...subj,
+        selected: true,
+      })),
+    });
+  } catch (err) {
+    showToast(err?.message || 'Не удалось прочитать .xlsx файл');
+  }
 });
 
 // --- Desktop Keyboard Shortcuts ---

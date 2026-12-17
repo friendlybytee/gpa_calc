@@ -47,6 +47,11 @@ function sanitizePreset(raw, fallbackOrder) {
   };
 }
 
+function sanitizeAbsences(raw) {
+  const num = Math.floor(Number(raw));
+  return Number.isFinite(num) && num > 0 ? Math.min(999, num) : 0;
+}
+
 function sanitizeSubject(raw, fallbackOrder) {
   if (!raw || typeof raw !== 'object') return null;
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
@@ -60,6 +65,7 @@ function sanitizeSubject(raw, fallbackOrder) {
     sortOrder: Number.isFinite(Number(raw.sortOrder)) ? Number(raw.sortOrder) : fallbackOrder,
     createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now(),
     grades,
+    absences: sanitizeAbsences(raw.absences),
   };
 }
 
@@ -342,7 +348,13 @@ export class AppStore {
     return this._state.subjects.find((s) => s.id === id) ?? null;
   }
 
-  addSubject({ name, symbolName = 'book.closed.fill', colorName = 'blue', initialGrades = [] }) {
+  addSubject({
+    name,
+    symbolName = 'book.closed.fill',
+    colorName = 'blue',
+    initialGrades = [],
+    absences = 0,
+  }) {
     const trimmed = String(name ?? '').trim();
     if (!trimmed) return null;
     const subject = {
@@ -360,6 +372,7 @@ export class AppStore {
           createdAt: g.createdAt,
         }),
       ),
+      absences: sanitizeAbsences(absences),
     };
     this._commit((s) => {
       s.subjects.push(subject);
@@ -461,6 +474,79 @@ export class AppStore {
       if (!subj || subj.grades.length === 0) return;
       subj.grades = [];
     });
+  }
+
+  setSubjectAbsences(subjectId, count) {
+    const clean = sanitizeAbsences(count);
+    this._commit((s) => {
+      const subj = s.subjects.find((entry) => entry.id === subjectId);
+      if (subj) subj.absences = clean;
+    });
+  }
+
+  adjustSubjectAbsences(subjectId, delta) {
+    const subj = this.getSubject(subjectId);
+    if (!subj) return;
+    const next = sanitizeAbsences((subj.absences ?? 0) + delta);
+    if (next === (subj.absences ?? 0)) return;
+    this.setSubjectAbsences(subjectId, next);
+  }
+
+  importJournalSubjects(parsedSubjects, mode = 'replace') {
+    let createdSubjects = 0;
+    let updatedSubjects = 0;
+    let totalGrades = 0;
+    let totalAbsences = 0;
+
+    this._commit((s) => {
+      for (const entry of parsedSubjects) {
+        const trimmedName = String(entry.name ?? '').trim();
+        if (!trimmedName) continue;
+        const lower = trimmedName.toLowerCase();
+        const gradeCopies = (entry.grades ?? []).map((g) =>
+          createGradeItem({
+            value: g.value,
+            weight: g.weight,
+            label: g.label ?? null,
+          }),
+        );
+        const absencesCount = sanitizeAbsences(entry.absences);
+        totalGrades += gradeCopies.length;
+        totalAbsences += absencesCount;
+
+        const existing = s.subjects.find((item) => item.name.trim().toLowerCase() === lower);
+        if (existing) {
+          if (mode === 'replace') {
+            existing.grades = gradeCopies;
+            existing.absences = absencesCount;
+          } else {
+            existing.grades.push(...gradeCopies);
+            existing.absences = sanitizeAbsences((existing.absences ?? 0) + absencesCount);
+          }
+          updatedSubjects += 1;
+        } else {
+          s.subjects.push({
+            id: generateId(),
+            name: trimmedName,
+            symbolName: entry.symbolName || 'book.closed.fill',
+            colorName: entry.colorName || 'blue',
+            sortOrder: s.subjects.length,
+            createdAt: Date.now(),
+            grades: gradeCopies,
+            absences: absencesCount,
+          });
+          createdSubjects += 1;
+        }
+      }
+    });
+
+    return {
+      createdSubjects,
+      updatedSubjects,
+      totalTouchedSubjects: createdSubjects + updatedSubjects,
+      totalGrades,
+      totalAbsences,
+    };
   }
 
   // --- Keyboard Presets ---

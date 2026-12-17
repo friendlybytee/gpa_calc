@@ -26,6 +26,7 @@ const ICON_PATHS = {
   'square.and.arrow.down': `<path d="M12 4v11m0 0l-4-4m4 4l4-4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M5 12.5v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" fill="none"/>`,
   'number': `<path d="M9.5 4.5l-2 15M16.5 4.5l-2 15M4.5 9.5h15M3.8 14.5h15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
   'iphone': `<rect x="6.5" y="2.5" width="11" height="19" rx="2.6" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M10.5 5.2h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="18.4" r="0.9" fill="currentColor"/>`,
+  'tablecells': `<rect x="3.5" y="4.5" width="17" height="15" rx="2.2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15 9.5v10" stroke="currentColor" stroke-width="1.6"/>`,
 
   // Subject & Preset Symbols
   'book.closed.fill': `<path d="M6.5 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6.5A2 2 0 0 1 4.5 18.5v-13a2 2 0 0 1 2-2z" fill="currentColor" opacity="0.22"/><path d="M6.5 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6.5A2 2 0 0 1 4.5 18.5v-13a2 2 0 0 1 2-2zm1.5 0v17" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/>`,

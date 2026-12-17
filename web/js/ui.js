@@ -65,6 +65,9 @@ export function renderNavBar({ tab, activeSubject, hasQuickGrades, subjectsEditM
               }</button>`
             : ''
         }
+        <button class="nav-btn" data-action="open-xlsx-import" aria-label="Импорт из .xlsx" title="Импорт из .xlsx">
+          ${iconSvg('tablecells')}
+        </button>
         <button class="nav-btn" data-action="add-subject" aria-label="Добавить предмет">
           ${iconSvg('plus')}
         </button>
@@ -115,6 +118,7 @@ export function renderCalculatorContent({
   threshold,
   activeWeight,
   selectedTargetGrade,
+  absences = null,
 }) {
   const summary = summarize(grades, threshold);
   const targets = availableTargetGrades(summary);
@@ -127,13 +131,13 @@ export function renderCalculatorContent({
   }
 
   return [
-    renderResultCard(summary, threshold),
+    renderResultCard(summary, threshold, absences),
     summary ? renderTargetHintCard({ summary, grades, threshold, activeWeight, targets, effectiveTarget }) : '',
     renderGradesListCard(grades),
   ].join('');
 }
 
-function renderResultCard(summary, threshold) {
+function renderResultCard(summary, threshold, absences = null) {
   let badgeHtml;
   if (summary) {
     const color = gradeColor(summary.roundedGrade);
@@ -189,6 +193,34 @@ function renderResultCard(summary, threshold) {
     `
     : `<div class="result-meta">Нажмите на оценку ниже</div>`;
 
+  const absencesBarHtml =
+    absences !== null
+      ? `
+        <div class="absences-bar">
+          <div class="absences-bar-left">
+            <span class="absence-letter-badge ${absences > 0 ? 'has-absences' : ''}">Н</span>
+            <span>Пропуски</span>
+          </div>
+          <div class="absence-stepper">
+            <button
+              class="absence-step-btn"
+              data-action="adjust-absences"
+              data-delta="-1"
+              ${absences <= 0 ? 'disabled' : ''}
+              aria-label="Уменьшить пропуски"
+            >${iconSvg('minus')}</button>
+            <span class="absence-count-val mono">${absences}</span>
+            <button
+              class="absence-step-btn"
+              data-action="adjust-absences"
+              data-delta="1"
+              aria-label="Добавить пропуск"
+            >${iconSvg('plus')}</button>
+          </div>
+        </div>
+      `
+      : '';
+
   return `
     <section class="card">
       <div class="result-top">
@@ -208,6 +240,7 @@ function renderResultCard(summary, threshold) {
           <span>Порог ${formatThreshold(threshold)}</span>
         </button>
       </div>
+      ${absencesBarHtml}
     </section>
   `;
 }
@@ -494,12 +527,18 @@ export function renderSubjectsTab({ subjects, threshold, editMode }) {
         <div class="empty-state-icon">${iconSvg('books.vertical')}</div>
         <h2 class="empty-state-title">Нет предметов</h2>
         <p class="empty-state-desc">
-          Добавьте учебные предметы, чтобы хранить оценки отдельно по каждому предмету и видеть общий средний балл.
+          Добавьте учебные предметы вручную или импортируйте готовый файл .xlsx из электронного журнала.
         </p>
-        <button class="primary-btn" data-action="add-subject">
-          ${iconSvg('plus')}
-          <span>Добавить предмет</span>
-        </button>
+        <div class="empty-state-actions">
+          <button class="primary-btn" data-action="open-xlsx-import">
+            ${iconSvg('tablecells')}
+            <span>Импорт из .xlsx</span>
+          </button>
+          <button class="secondary-btn" data-action="add-subject">
+            ${iconSvg('plus')}
+            <span>Добавить предмет</span>
+          </button>
+        </div>
       </div>
     `;
   }
@@ -508,6 +547,7 @@ export function renderSubjectsTab({ subjects, threshold, editMode }) {
     subjects.map((s) => s.grades),
     threshold,
   );
+  const totalAbsences = subjects.reduce((acc, s) => acc + (s.absences || 0), 0);
 
   const overallValueHtml =
     overall.averageOfRoundedGrades !== null
@@ -546,6 +586,10 @@ export function renderSubjectsTab({ subjects, threshold, editMode }) {
       const sColor = subjectColor(subject.colorName);
       const iconBg = hexToRgba(sColor, 0.15);
 
+      const absences = subject.absences || 0;
+      const absenceBadge =
+        absences > 0 ? `<span class="absence-pill mono">Н: ${absences}</span>` : '';
+
       const subInfoHtml = sSummary
         ? `
           <div class="subject-sub">
@@ -554,9 +598,10 @@ export function renderSubjectsTab({ subjects, threshold, editMode }) {
             )}</span>
             <span class="dot-sep">•</span>
             <span>${pluralizedCountLabel(sSummary.totalCount, 'оценка', 'оценки', 'оценок')}</span>
+            ${absenceBadge}
           </div>
         `
-        : `<div class="subject-sub">Нет оценок</div>`;
+        : `<div class="subject-sub"><span>Нет оценок</span>${absenceBadge}</div>`;
 
       const rightControls = editMode
         ? `
@@ -618,8 +663,13 @@ export function renderSubjectsTab({ subjects, threshold, editMode }) {
         </button>
       </div>
       <div class="dist-grid">${distHtml}</div>
-      <div class="overall-caption">
-        Оценено предметов: ${overall.subjectCountWithGrades} из ${overall.totalSubjectsCount}
+      <div class="overall-footer-row">
+        <span class="overall-caption" style="margin-top: 0;">
+          Оценено предметов: ${overall.subjectCountWithGrades} из ${overall.totalSubjectsCount}
+        </span>
+        <span class="absence-pill mono" style="${
+          totalAbsences === 0 ? 'background: var(--bg-fill-tertiary); color: var(--text-secondary);' : ''
+        }">Пропуски (Н): ${totalAbsences}</span>
       </div>
     </section>
 
