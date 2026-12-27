@@ -10,6 +10,8 @@ struct SubjectsTab: View {
     @State private var editingSubject: Subject? = nil
     @State private var showThresholdSheet = false
     @State private var showSettings = false
+    @State private var showOCRImport = false
+    @State private var importBannerText: String? = nil
 
     private var overallSummary: SubjectsOverallSummary {
         GradeEngine.overallSummary(
@@ -27,13 +29,23 @@ struct SubjectsTab: View {
                     } description: {
                         Text("Добавьте учебные предметы, чтобы хранить оценки отдельно по каждому предмету и видеть общий средний балл.")
                     } actions: {
-                        Button {
-                            showAddSubject = true
-                        } label: {
-                            Text("Добавить предмет")
-                                .fontWeight(.semibold)
+                        VStack(spacing: 10) {
+                            Button {
+                                showOCRImport = true
+                            } label: {
+                                Label("Импорт из Дневника НСО", systemImage: "doc.text.viewfinder")
+                                    .fontWeight(.semibold)
+                            }
+                            .buttonStyle(.borderedProminent)
+
+                            Button {
+                                showAddSubject = true
+                            } label: {
+                                Text("Добавить предмет вручную")
+                                    .fontWeight(.medium)
+                            }
+                            .buttonStyle(.bordered)
                         }
-                        .buttonStyle(.borderedProminent)
                     }
                 } else {
                     List {
@@ -85,13 +97,57 @@ struct SubjectsTab: View {
                     .accessibilityLabel("Настройки")
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showOCRImport = true
+                    } label: {
+                        Image(systemName: "doc.text.viewfinder")
+                    }
+                    .accessibilityLabel("Импорт из Дневника НСО")
+
                     Button {
                         showAddSubject = true
                     } label: {
                         Image(systemName: "plus")
                     }
                     .accessibilityLabel("Добавить предмет")
+                }
+            }
+            .overlay(alignment: .top) {
+                if let banner = importBannerText {
+                    Text(banner)
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                        .padding(.top, 8)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .sheet(isPresented: $showOCRImport) {
+                DnevnikOCRImportView { summary in
+                    let subjectsWord = GradeFormatters.pluralizedCountLabel(
+                        count: summary.totalTouchedSubjects,
+                        one: "предмет",
+                        few: "предмета",
+                        many: "предметов"
+                    )
+                    let gradesWord = GradeFormatters.pluralizedCountLabel(
+                        count: summary.totalGradesImported,
+                        one: "оценка",
+                        few: "оценки",
+                        many: "оценок"
+                    )
+                    withAnimation {
+                        importBannerText = "Импортировано: \(subjectsWord) (\(gradesWord))"
+                    }
+                    Task {
+                        try? await Task.sleep(for: .seconds(2.8))
+                        withAnimation {
+                            importBannerText = nil
+                        }
+                    }
                 }
             }
             .sheet(isPresented: $showAddSubject) {

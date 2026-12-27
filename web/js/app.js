@@ -29,6 +29,10 @@ import {
   renderSaveToSubjectSheet,
   renderSettingsSheet,
   renderXlsxImportSheet,
+  renderProfilesSheet,
+  renderProfileEditorSheet,
+  renderProfileCopySheet,
+  renderFolderEditorSheet,
 } from './sheets.js';
 
 const store = new AppStore();
@@ -50,6 +54,7 @@ const uiState = {
   activeWeight: 1.0,
   activeLabel: null,
   selectedTargetGrade: null,
+  collapsedFolderIds: new Set(),
   sheetStack: [], // array of { type, draft }
   confirmDialog: null, // { title, confirmLabel, destructive, onConfirm }
 };
@@ -174,13 +179,16 @@ function clearAllInCurrent(skipConfirm = false) {
 
 function renderApp() {
   const state = store.state;
+  const activeProfile = store.getActiveProfile();
+  const activeProfileFolder = activeProfile.folderId ? store.getFolder(activeProfile.folderId) : null;
+  const activeSubjects = activeProfile.subjects;
   const activeSubject =
     uiState.activeSubjectId !== null ? store.getSubject(uiState.activeSubjectId) : null;
 
   if (uiState.activeSubjectId !== null && !activeSubject) {
     uiState.activeSubjectId = null;
   }
-  if (state.subjects.length === 0) {
+  if (activeSubjects.length === 0) {
     uiState.subjectsEditMode = false;
   }
 
@@ -192,9 +200,11 @@ function renderApp() {
   navBarEl.innerHTML = renderNavBar({
     tab: uiState.tab,
     activeSubject,
+    activeProfile,
+    activeProfileFolder,
     hasQuickGrades: state.quickGrades.length > 0,
     subjectsEditMode: uiState.subjectsEditMode,
-    hasSubjects: state.subjects.length > 0,
+    hasSubjects: activeSubjects.length > 0,
   });
 
   // Main Content
@@ -225,7 +235,8 @@ function renderApp() {
     bindBackspaceLongPress();
   } else {
     mainScrollEl.innerHTML = renderSubjectsTab({
-      subjects: state.subjects,
+      subjects: activeSubjects,
+      activeProfile,
       threshold: state.roundingThreshold,
       editMode: uiState.subjectsEditMode,
     });
@@ -263,6 +274,9 @@ function renderSheets(autoFocus = false) {
   }
 
   const state = store.state;
+  const activeProfile = store.getActiveProfile();
+  const activeProfileFolder = activeProfile.folderId ? store.getFolder(activeProfile.folderId) : null;
+  const activeSubjects = activeProfile.subjects;
   let html = '';
 
   switch (top.type) {
@@ -285,7 +299,7 @@ function renderSheets(autoFocus = false) {
       html = renderSubjectEditorSheet(top.draft);
       break;
     case 'saveToSubject':
-      html = renderSaveToSubjectSheet(top.draft, state.subjects);
+      html = renderSaveToSubjectSheet(top.draft, activeSubjects, activeProfile, activeProfileFolder);
       break;
     case 'settings':
       html = renderSettingsSheet({
@@ -295,8 +309,47 @@ function renderSheets(autoFocus = false) {
       });
       break;
     case 'xlsxImport':
-      html = renderXlsxImportSheet(top.draft, state.subjects, state.roundingThreshold);
+      html = renderXlsxImportSheet(top.draft, activeSubjects, state.roundingThreshold, {
+        activeProfile,
+        folders: state.profileFolders,
+      });
       break;
+    case 'profiles':
+      html = renderProfilesSheet({
+        profiles: state.profiles,
+        folders: state.profileFolders,
+        activeProfileId: state.activeProfileId,
+        threshold: state.roundingThreshold,
+        collapsedFolderIds: uiState.collapsedFolderIds,
+      });
+      break;
+    case 'profileEditor':
+      html = renderProfileEditorSheet(top.draft, {
+        folders: state.profileFolders,
+        profilesCount: state.profiles.length,
+        profile: top.draft.profileId ? store.getProfile(top.draft.profileId) : null,
+      });
+      break;
+    case 'profileCopy':
+      html = renderProfileCopySheet(top.draft, {
+        sourceProfile: store.getProfile(top.draft.sourceProfileId),
+        folders: state.profileFolders,
+      });
+      break;
+    case 'folderEditor': {
+      const folderIdx = top.draft.folderId
+        ? state.profileFolders.findIndex((f) => f.id === top.draft.folderId)
+        : -1;
+      const inFolderCount = top.draft.folderId
+        ? state.profiles.filter((p) => p.folderId === top.draft.folderId).length
+        : 0;
+      html = renderFolderEditorSheet(top.draft, {
+        foldersCount: state.profileFolders.length,
+        folderIndex: folderIdx,
+        profilesInFolderCount: inFolderCount,
+      });
+      break;
+    }
   }
 
   sheetRootEl.innerHTML = html;
@@ -305,6 +358,9 @@ function renderSheets(autoFocus = false) {
     const focusMap = {
       customWeight: '#custom-weight-input',
       subjectEditor: !top.draft.subjectId ? '#subject-name-input' : null,
+      profileEditor: !top.draft.profileId ? '#profile-name-input' : null,
+      profileCopy: '#profile-copy-name-input',
+      folderEditor: !top.draft.folderId ? '#folder-name-input' : null,
     };
     const sel = focusMap[top.type];
     if (sel) {
@@ -471,10 +527,9 @@ document.getElementById('app').addEventListener('click', (e) => {
       break;
     }
 
-    // Subjects actions
-    case 'open-xlsx-import':
-      xlsxFileInput.value = '';
-      xlsxFileInput.click();
+    // Subjects & Profiles actions
+    case 'open-profiles':
+      pushSheet('profiles');
       break;
 
     case 'adjust-absences': {
@@ -844,11 +899,6 @@ sheetRootEl.addEventListener('click', (e) => {
       pushSheet('presetManager');
       break;
 
-    case 'settings-open-xlsx-import':
-      xlsxFileInput.value = '';
-      xlsxFileInput.click();
-      break;
-
     case 'export-backup':
       exportBackupFile();
       break;
@@ -858,7 +908,313 @@ sheetRootEl.addEventListener('click', (e) => {
       backupFileInput.click();
       break;
 
+    // Profiles & Folders Manager
+    case 'profiles-select': {
+      const profile = store.getProfile(btn.dataset.profileId);
+      if (!profile) return;
+      const changed = profile.id !== store.state.activeProfileId;
+      store.setActiveProfile(profile.id);
+      uiState.activeSubjectId = null;
+      uiState.subjectsEditMode = false;
+      uiState.selectedTargetGrade = null;
+      popSheet();
+      if (changed) {
+        showToast(`Профиль: ${profile.name}`);
+      }
+      break;
+    }
+
+    case 'profiles-toggle-folder': {
+      const folderId = btn.dataset.folderId;
+      if (!folderId) return;
+      if (uiState.collapsedFolderIds.has(folderId)) {
+        uiState.collapsedFolderIds.delete(folderId);
+      } else {
+        uiState.collapsedFolderIds.add(folderId);
+      }
+      renderSheets(false);
+      break;
+    }
+
+    case 'profiles-new-profile':
+      pushSheet('profileEditor', {
+        profileId: null,
+        name: '',
+        folderId: null,
+      });
+      break;
+
+    case 'profiles-new-profile-in-folder': {
+      const folderId = btn.dataset.folderId || null;
+      if (folderId) uiState.collapsedFolderIds.delete(folderId);
+      pushSheet('profileEditor', {
+        profileId: null,
+        name: '',
+        folderId,
+      });
+      break;
+    }
+
+    case 'profiles-edit': {
+      const profile = store.getProfile(btn.dataset.profileId);
+      if (!profile) return;
+      pushSheet('profileEditor', {
+        profileId: profile.id,
+        name: profile.name,
+        folderId: profile.folderId,
+      });
+      break;
+    }
+
+    case 'profiles-copy': {
+      const profile = store.getProfile(btn.dataset.profileId);
+      if (!profile) return;
+      pushSheet('profileCopy', {
+        sourceProfileId: profile.id,
+        name: `${profile.name} (копия)`,
+        folderId: profile.folderId,
+        includeGrades: false,
+        activate: true,
+      });
+      break;
+    }
+
+    case 'profiles-new-folder':
+      pushSheet('folderEditor', {
+        folderId: null,
+        name: '',
+      });
+      break;
+
+    case 'profiles-edit-folder': {
+      const folder = store.getFolder(btn.dataset.folderId);
+      if (!folder) return;
+      pushSheet('folderEditor', {
+        folderId: folder.id,
+        name: folder.name,
+      });
+      break;
+    }
+
+    case 'profiles-open-xlsx-import':
+      xlsxFileInput.value = '';
+      xlsxFileInput.click();
+      break;
+
+    case 'profiles-clear-grades': {
+      const profile = store.getProfile(btn.dataset.profileId);
+      if (!profile) return;
+      showConfirm({
+        title: `Очистить все оценки и пропуски (Н) в профиле «${profile.name}»? Список предметов сохранится.`,
+        confirmLabel: 'Очистить оценки',
+        destructive: true,
+        onConfirm: () => {
+          const result = store.clearProfileGrades(profile.id);
+          renderSheets(false);
+          if (result.clearedSubjectsCount > 0) {
+            showToast(
+              `Очищено в ${pluralizedCountLabel(
+                result.clearedSubjectsCount,
+                'предмете',
+                'предметах',
+                'предметах',
+              )}`,
+            );
+          } else {
+            showToast('Оценок для очистки нет');
+          }
+        },
+      });
+      break;
+    }
+
+    case 'profiles-clear-all': {
+      const profile = store.getProfile(btn.dataset.profileId);
+      if (!profile) return;
+      showConfirm({
+        title: `Удалить все предметы и оценки из профиля «${profile.name}»?`,
+        confirmLabel: 'Очистить весь профиль',
+        destructive: true,
+        onConfirm: () => {
+          store.clearProfileAll(profile.id);
+          if (profile.id === store.state.activeProfileId) {
+            uiState.activeSubjectId = null;
+            uiState.subjectsEditMode = false;
+            uiState.selectedTargetGrade = null;
+          }
+          renderSheets(false);
+          showToast(`Профиль «${profile.name}» очищен`);
+        },
+      });
+      break;
+    }
+
+    // Profile Editor Sheet
+    case 'profile-edit-folder':
+      top.draft.folderId = btn.dataset.folderId || null;
+      renderSheets(false);
+      break;
+
+    case 'submit-profile-edit': {
+      const trimmed = String(top.draft.name || '').trim();
+      if (!trimmed) return;
+      if (top.draft.profileId) {
+        store.updateProfile(top.draft.profileId, {
+          name: trimmed,
+          folderId: top.draft.folderId ?? null,
+        });
+        popSheet();
+        showToast('Профиль обновлён');
+      } else {
+        const created = store.addProfile({
+          name: trimmed,
+          folderId: top.draft.folderId ?? null,
+          activate: true,
+        });
+        if (created) {
+          uiState.activeSubjectId = null;
+          uiState.subjectsEditMode = false;
+          uiState.selectedTargetGrade = null;
+          popSheet();
+          showToast(`Создан профиль «${created.name}»`);
+        }
+      }
+      break;
+    }
+
+    case 'profile-editor-open-copy': {
+      const profile = store.getProfile(top.draft.profileId);
+      if (!profile) return;
+      pushSheet('profileCopy', {
+        sourceProfileId: profile.id,
+        name: `${profile.name} (копия)`,
+        folderId: profile.folderId,
+        includeGrades: false,
+        activate: true,
+      });
+      break;
+    }
+
+    case 'profile-editor-delete': {
+      const profile = store.getProfile(top.draft.profileId);
+      if (!profile || store.state.profiles.length <= 1) return;
+      showConfirm({
+        title: `Удалить профиль «${profile.name}» со всеми предметами и оценками?`,
+        confirmLabel: 'Удалить профиль',
+        destructive: true,
+        onConfirm: () => {
+          const deleted = store.deleteProfile(profile.id);
+          if (deleted) {
+            uiState.activeSubjectId = null;
+            uiState.subjectsEditMode = false;
+            uiState.selectedTargetGrade = null;
+            popSheet();
+            showToast(`Профиль «${profile.name}» удалён`);
+          }
+        },
+      });
+      break;
+    }
+
+    // Profile Copy Sheet
+    case 'profile-copy-mode':
+      top.draft.includeGrades = btn.dataset.includeGrades === 'true';
+      renderSheets(false);
+      break;
+
+    case 'profile-copy-folder':
+      top.draft.folderId = btn.dataset.folderId || null;
+      renderSheets(false);
+      break;
+
+    case 'submit-profile-copy': {
+      const trimmed = String(top.draft.name || '').trim();
+      if (!trimmed) return;
+      const created = store.copyProfile(top.draft.sourceProfileId, {
+        name: trimmed,
+        folderId: top.draft.folderId ?? null,
+        includeGrades: Boolean(top.draft.includeGrades),
+        activate: top.draft.activate !== false,
+      });
+      if (created) {
+        if (top.draft.activate !== false) {
+          uiState.activeSubjectId = null;
+          uiState.subjectsEditMode = false;
+          uiState.selectedTargetGrade = null;
+        }
+        // Close profileCopy (and profileEditor if opened from it)
+        popSheet();
+        if (currentSheet()?.type === 'profileEditor') {
+          popSheet();
+        }
+        showToast(
+          top.draft.includeGrades
+            ? `Скопировано в «${created.name}»`
+            : `Предметы скопированы в «${created.name}»`,
+        );
+      }
+      break;
+    }
+
+    // Folder Editor Sheet
+    case 'submit-folder-edit': {
+      const trimmed = String(top.draft.name || '').trim();
+      if (!trimmed) return;
+      if (top.draft.folderId) {
+        store.updateProfileFolder(top.draft.folderId, { name: trimmed });
+        popSheet();
+        showToast('Папка обновлена');
+      } else {
+        const folder = store.addProfileFolder(trimmed);
+        popSheet();
+        if (folder) showToast(`Папка «${folder.name}» создана`);
+      }
+      break;
+    }
+
+    case 'folder-move-up':
+      store.moveProfileFolder(top.draft.folderId, -1);
+      renderSheets(false);
+      break;
+
+    case 'folder-move-down':
+      store.moveProfileFolder(top.draft.folderId, 1);
+      renderSheets(false);
+      break;
+
+    case 'folder-delete': {
+      const folder = store.getFolder(top.draft.folderId);
+      if (!folder) return;
+      const inFolderCount = store.state.profiles.filter((p) => p.folderId === folder.id).length;
+      const title =
+        inFolderCount > 0
+          ? `Удалить папку «${folder.name}»? Профили (${inFolderCount}) перенесутся в раздел «Без папки».`
+          : `Удалить папку «${folder.name}»?`;
+      showConfirm({
+        title,
+        confirmLabel: 'Удалить папку',
+        destructive: true,
+        onConfirm: () => {
+          store.deleteProfileFolder(folder.id);
+          uiState.collapsedFolderIds.delete(folder.id);
+          popSheet();
+          showToast(`Папка «${folder.name}» удалена`);
+        },
+      });
+      break;
+    }
+
     // XLSX Import Preview Sheet
+    case 'xlsx-set-target-mode':
+      top.draft.targetMode = btn.dataset.targetMode === 'new' ? 'new' : 'current';
+      renderSheets(false);
+      break;
+
+    case 'xlsx-pick-folder':
+      top.draft.newProfileFolderId = btn.dataset.folderId || null;
+      renderSheets(false);
+      break;
+
     case 'xlsx-set-mode':
       top.draft.mode = btn.dataset.mode === 'append' ? 'append' : 'replace';
       renderSheets(false);
@@ -885,17 +1241,31 @@ sheetRootEl.addEventListener('click', (e) => {
     case 'xlsx-confirm-import': {
       const chosen = top.draft.items.filter((item) => item.selected);
       if (chosen.length === 0) return;
-      const result = store.importJournalSubjects(chosen, top.draft.mode);
-      // Close import sheet (and settings if opened from settings)
+      const isNewProfile = top.draft.targetMode === 'new';
+      if (isNewProfile && !String(top.draft.newProfileName || '').trim()) return;
+
+      const options = isNewProfile
+        ? {
+            createNewProfile: {
+              name: top.draft.newProfileName,
+              folderId: top.draft.newProfileFolderId ?? null,
+              activate: true,
+            },
+          }
+        : {};
+      const result = store.importJournalSubjects(chosen, top.draft.mode, options);
       uiState.sheetStack = [];
       uiState.tab = 'subjects';
       uiState.activeSubjectId = null;
+      uiState.subjectsEditMode = false;
+      uiState.selectedTargetGrade = null;
       renderSheets(false);
       renderApp();
       const subjLabel = pluralizedCountLabel(result.totalTouchedSubjects, 'предмет', 'предмета', 'предметов');
       const gradesLabel = pluralizedCountLabel(result.totalGrades, 'оценка', 'оценки', 'оценок');
       const absPart = result.totalAbsences > 0 ? `, Н: ${result.totalAbsences}` : '';
-      showToast(`Импортировано: ${subjLabel} (${gradesLabel}${absPart})`);
+      const prefix = result.createdProfile ? `Профиль «${result.profileName}»: ` : 'Импортировано: ';
+      showToast(`${prefix}${subjLabel} (${gradesLabel}${absPart})`);
       break;
     }
   }
@@ -954,6 +1324,42 @@ sheetRootEl.addEventListener('input', (e) => {
     top.draft.name = target.value;
     const btn = document.getElementById('subject-save-btn');
     if (btn) btn.disabled = target.value.trim().length === 0;
+    return;
+  }
+
+  if (target.id === 'profile-name-input') {
+    top.draft.name = target.value;
+    const btn = document.getElementById('profile-save-btn');
+    if (btn) btn.disabled = target.value.trim().length === 0;
+    return;
+  }
+
+  if (target.id === 'profile-copy-name-input') {
+    top.draft.name = target.value;
+    const btn = document.getElementById('profile-copy-save-btn');
+    if (btn) btn.disabled = target.value.trim().length === 0;
+    return;
+  }
+
+  if (target.id === 'profile-copy-activate') {
+    top.draft.activate = target.checked;
+    return;
+  }
+
+  if (target.id === 'folder-name-input') {
+    top.draft.name = target.value;
+    const btn = document.getElementById('folder-save-btn');
+    if (btn) btn.disabled = target.value.trim().length === 0;
+    return;
+  }
+
+  if (target.id === 'xlsx-profile-name-input') {
+    top.draft.newProfileName = target.value;
+    const btn = document.getElementById('xlsx-confirm-btn');
+    if (btn) {
+      const selectedCount = top.draft.items.filter((i) => i.selected).length;
+      btn.disabled = selectedCount === 0 || target.value.trim().length === 0;
+    }
   }
 });
 
@@ -1024,7 +1430,11 @@ backupFileInput.addEventListener('change', () => {
   reader.onload = () => {
     try {
       const report = store.importBackupJson(String(reader.result ?? ''));
-      showToast(`Восстановлено (предметов: ${report.subjectsCount})`);
+      uiState.activeSubjectId = null;
+      uiState.subjectsEditMode = false;
+      uiState.selectedTargetGrade = null;
+      const profilesText = pluralizedCountLabel(report.profilesCount, 'профиль', 'профиля', 'профилей');
+      showToast(`Восстановлено: ${profilesText}, предметов: ${report.subjectsCount}`);
       renderSheets(false);
     } catch (err) {
       showToast(err.message || 'Не удалось прочитать файл');
@@ -1043,9 +1453,16 @@ xlsxFileInput.addEventListener('change', async () => {
   try {
     const buffer = await file.arrayBuffer();
     const parsed = await parseJournalXlsx(buffer);
+    const activeProfile = store.getActiveProfile();
+    const suggestedName = (parsed.title || file.name.replace(/\.xlsx$/i, '') || 'Новый профиль')
+      .trim()
+      .slice(0, 60);
     pushSheet('xlsxImport', {
       fileName: file.name,
       title: parsed.title,
+      targetMode: 'current',
+      newProfileName: suggestedName,
+      newProfileFolderId: activeProfile.folderId ?? null,
       mode: 'replace',
       items: parsed.subjects.map((subj) => ({
         ...subj,
@@ -1071,8 +1488,15 @@ document.addEventListener('keydown', (e) => {
   // Enter submits simple input sheets
   if (e.key === 'Enter' && uiState.sheetStack.length > 0) {
     const top = currentSheet();
-    if (top?.type === 'customWeight') {
-      const submitBtn = document.getElementById('custom-weight-submit');
+    const enterSubmitMap = {
+      customWeight: '#custom-weight-submit',
+      profileEditor: '#profile-save-btn',
+      profileCopy: '#profile-copy-save-btn',
+      folderEditor: '#folder-save-btn',
+    };
+    const sel = enterSubmitMap[top?.type];
+    if (sel) {
+      const submitBtn = document.querySelector(sel);
       if (submitBtn && !submitBtn.disabled) submitBtn.click();
     }
     return;

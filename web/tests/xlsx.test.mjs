@@ -60,7 +60,7 @@ test('matchSubjectTemplate resolves exact and fuzzy Russian school subjects', ()
   assert.equal(matchSubjectTemplate('Неизвестный факультатив').symbolName, 'book.closed.fill');
 });
 
-test('store handles subject absences and journal import (replace & append) plus backup', () => {
+test('store handles subject absences and journal import (replace, append, and new profile) plus backup', () => {
   const store = new AppStore(createDefaultState());
   const imported1 = store.importJournalSubjects(
     [
@@ -86,12 +86,12 @@ test('store handles subject absences and journal import (replace & append) plus 
   assert.equal(imported1.updatedSubjects, 0);
   assert.equal(imported1.totalGrades, 2);
   assert.equal(imported1.totalAbsences, 4);
-  assert.equal(store.state.subjects[0].absences, 3);
+  assert.equal(store.getActiveSubjects()[0].absences, 3);
 
-  store.adjustSubjectAbsences(store.state.subjects[0].id, 2);
-  assert.equal(store.state.subjects[0].absences, 5);
-  store.adjustSubjectAbsences(store.state.subjects[0].id, -10);
-  assert.equal(store.state.subjects[0].absences, 0);
+  store.adjustSubjectAbsences(store.getActiveSubjects()[0].id, 2);
+  assert.equal(store.getActiveSubjects()[0].absences, 5);
+  store.adjustSubjectAbsences(store.getActiveSubjects()[0].id, -10);
+  assert.equal(store.getActiveSubjects()[0].absences, 0);
 
   // Append mode adds grades and absences to matching subject (case-insensitive)
   const imported2 = store.importJournalSubjects(
@@ -108,13 +108,45 @@ test('store handles subject absences and journal import (replace & append) plus 
   );
   assert.equal(imported2.createdSubjects, 0);
   assert.equal(imported2.updatedSubjects, 1);
-  assert.equal(store.state.subjects[0].grades.length, 3);
-  assert.equal(store.state.subjects[0].absences, 2);
+  assert.equal(store.getActiveSubjects()[0].grades.length, 3);
+  assert.equal(store.getActiveSubjects()[0].absences, 2);
 
-  // Backup preserves absences
+  // Import into a brand-new profile inside a folder
+  const folder = store.addProfileFolder('9 класс');
+  const imported3 = store.importJournalSubjects(
+    [
+      {
+        name: 'Физика',
+        symbolName: 'atom',
+        colorName: 'orange',
+        grades: [{ value: 5, weight: 1.0 }],
+        absences: 1,
+      },
+    ],
+    'replace',
+    {
+      createNewProfile: {
+        name: '3 четверть',
+        folderId: folder.id,
+        activate: true,
+      },
+    },
+  );
+  assert.equal(imported3.createdProfile, true);
+  assert.equal(imported3.profileName, '3 четверть');
+  assert.equal(store.getActiveProfile().name, '3 четверть');
+  assert.equal(store.getActiveProfile().folderId, folder.id);
+  assert.equal(store.getActiveSubjects().length, 1);
+  assert.equal(store.getActiveSubjects()[0].name, 'Физика');
+
+  // Backup preserves all profiles, folders, and absences
   const backup = store.exportBackupJson();
   const restored = new AppStore(createDefaultState());
   restored.importBackupJson(backup);
-  assert.equal(restored.state.subjects[0].absences, 2);
-  assert.equal(restored.state.subjects[1].absences, 1);
+  assert.equal(restored.state.profiles.length, 2);
+  assert.equal(restored.state.profileFolders.length, 1);
+  assert.equal(restored.state.profiles[0].subjects[0].absences, 2);
+  assert.equal(restored.state.profiles[0].subjects[1].absences, 1);
+  assert.equal(restored.getActiveSubjects()[0].name, 'Физика');
+  assert.equal(restored.getActiveSubjects()[0].absences, 1);
 });

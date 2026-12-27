@@ -684,6 +684,7 @@ struct SettingsView: View {
     @State private var showThresholdSheet = false
     @State private var showPresetManager = false
     @State private var showAddWeightSheet = false
+    @State private var showOCRImport = false
 
     var body: some View {
         NavigationStack {
@@ -761,6 +762,21 @@ struct SettingsView: View {
                     .tint(.primary)
                 }
 
+                Section("Импорт оценок") {
+                    Button {
+                        showOCRImport = true
+                    } label: {
+                        HStack {
+                            Label("Импорт из Дневника НСО (OCR)", systemImage: "doc.text.viewfinder")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .tint(.primary)
+                }
+
                 Section("Формула") {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Средневзвешенный балл = Σ(оценка × вес) / Σ(вес)")
@@ -789,6 +805,9 @@ struct SettingsView: View {
                 CustomWeightSheet { newWeight, _ in
                     _ = settings.addCustomWeight(newWeight)
                 }
+            }
+            .sheet(isPresented: $showOCRImport) {
+                DnevnikOCRImportView { _ in }
             }
         }
     }

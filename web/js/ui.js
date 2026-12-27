@@ -31,7 +31,15 @@ export function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-export function renderNavBar({ tab, activeSubject, hasQuickGrades, subjectsEditMode, hasSubjects }) {
+export function renderNavBar({
+  tab,
+  activeSubject,
+  activeProfile,
+  activeProfileFolder,
+  hasQuickGrades,
+  subjectsEditMode,
+  hasSubjects,
+}) {
   if (tab === 'subjects' && activeSubject) {
     return `
       <div class="nav-left">
@@ -50,13 +58,25 @@ export function renderNavBar({ tab, activeSubject, hasQuickGrades, subjectsEditM
   }
 
   if (tab === 'subjects') {
+    const profileName = activeProfile?.name || 'Предметы';
+    const folderLine = activeProfileFolder
+      ? `<span class="nav-profile-folder">${escapeHtml(activeProfileFolder.name)}</span>`
+      : '';
     return `
       <div class="nav-left">
         <button class="nav-btn" data-action="open-settings" aria-label="Настройки">
           ${iconSvg('gearshape')}
         </button>
       </div>
-      <h1 class="nav-title">Предметы</h1>
+      <button class="nav-profile-btn" data-action="open-profiles" aria-label="Сменить профиль: ${escapeHtml(
+        profileName,
+      )}" title="Профили">
+        ${folderLine}
+        <span class="nav-profile-name-row">
+          <span class="nav-profile-name">${escapeHtml(profileName)}</span>
+          ${iconSvg('chevron.down', 'icon nav-profile-chevron')}
+        </span>
+      </button>
       <div class="nav-right">
         ${
           hasSubjects
@@ -65,9 +85,6 @@ export function renderNavBar({ tab, activeSubject, hasQuickGrades, subjectsEditM
               }</button>`
             : ''
         }
-        <button class="nav-btn" data-action="open-xlsx-import" aria-label="Импорт из .xlsx" title="Импорт из .xlsx">
-          ${iconSvg('tablecells')}
-        </button>
         <button class="nav-btn" data-action="add-subject" aria-label="Добавить предмет">
           ${iconSvg('plus')}
         </button>
@@ -520,23 +537,24 @@ export function renderKeyboard({
   `;
 }
 
-export function renderSubjectsTab({ subjects, threshold, editMode }) {
+export function renderSubjectsTab({ subjects, activeProfile, threshold, editMode }) {
   if (subjects.length === 0) {
+    const profileLabel = activeProfile?.name ? `В профиле «${escapeHtml(activeProfile.name)}» пока нет предметов.` : 'Нет предметов.';
     return `
       <div class="empty-state-screen">
         <div class="empty-state-icon">${iconSvg('books.vertical')}</div>
         <h2 class="empty-state-title">Нет предметов</h2>
         <p class="empty-state-desc">
-          Добавьте учебные предметы вручную или импортируйте готовый файл .xlsx из электронного журнала.
+          ${profileLabel} Добавьте их вручную или откройте профили для импорта .xlsx и копирования.
         </p>
         <div class="empty-state-actions">
-          <button class="primary-btn" data-action="open-xlsx-import">
-            ${iconSvg('tablecells')}
-            <span>Импорт из .xlsx</span>
-          </button>
-          <button class="secondary-btn" data-action="add-subject">
+          <button class="primary-btn" data-action="add-subject">
             ${iconSvg('plus')}
             <span>Добавить предмет</span>
+          </button>
+          <button class="secondary-btn" data-action="open-profiles">
+            ${iconSvg('person.crop.circle')}
+            <span>Профили и импорт .xlsx</span>
           </button>
         </div>
       </div>

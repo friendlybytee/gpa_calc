@@ -1,4 +1,4 @@
-const CACHE_NAME = 'avg-calc-pwa-v4';
+const CACHE_NAME = 'avg-calc-pwa-v5';
 
 const APP_SHELL_ASSETS = [
   './',
